@@ -124,7 +124,12 @@ test('inicio, tema, filtros, mapa y ruleta en anchos de celular y escritorio', a
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('/#/')
-  await expect(page.getByRole('heading', { name: 'Nuestro Mall Tour.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Mall Tour!' })).toBeVisible()
+  await expect.poll(() => page.locator('.hero-characters').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Abrir menú' }).click()
+  await expect(page.getByRole('navigation', { name: 'Más secciones' }).getByRole('link', { name: 'Ranking' })).toBeVisible()
+  await page.getByRole('button', { name: 'Cerrar menú' }).click()
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)

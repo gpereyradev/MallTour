@@ -57,36 +57,31 @@ export function App() {
   const { member, loading, issue, loginOpen, setLoginOpen, requireMember, toast } = useTour()
   const location = useLocation()
   const navigate = useNavigate()
-  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('mall-tour-theme', theme) }, [theme])
+  useEffect(() => { document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#14111d' : '#efe6f9')
+    localStorage.setItem('mall-tour-theme', theme) }, [theme])
   useEffect(() => { setMenu(false); window.scrollTo(0, 0) }, [location.pathname])
-  const current = navigation.find(item => item.to !== '/' && location.pathname.startsWith(item.to))?.label ?? 'Inicio'
-  const navItems = navigation.map(item => <NavLink key={item.to} to={item.to} end={item.to === '/'}><item.icon size={18} strokeWidth={1.75} />{item.label}</NavLink>)
+  const navItems = navigation.map(item => <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={() => setMenu(false)}><item.icon size={18} strokeWidth={1.75} />{item.label}</NavLink>)
 
   return <div className="shell">
     <a href="#main-content" className="skip-link" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus() }}>Ir al contenido</a>
-    <aside className="rail">
-      <Link className="wordmark" to="/"><span className="logo"><Ticket size={24} strokeWidth={1.55} /></span><span><strong>Mall Tour<span className="logo-period">.</span></strong><small>Guille &amp; Lu</small></span></Link>
-      <nav className="rail-nav" aria-label="Principal">{navItems}</nav>
-      <div className="rail-bottom">
-        <Link className="rail-feature" to="/wrapped"><Compass size={19} /><span>Resumen anual</span></Link>
-        <div className="rail-location"><span /> Lima &amp; Callao, Perú</div>
-      </div>
-    </aside>
     <div className="shell-main">
       <header className="topbar">
-        <div className="desktop-crumb"><span>El reto</span><span className="crumb-slash">/</span><strong>{current}</strong></div>
-        <Link className="mini-brand" to="/"><Ticket size={22} /> Mall Tour<span>.</span></Link>
+        <Link className="wordmark" to="/" onClick={() => setMenu(false)}><span className="logo"><Ticket size={23} strokeWidth={2} /></span><span>Mall Tour<span className="logo-period">!</span></span></Link>
+        <nav className="top-nav" aria-label="Principal">{[...navItems.slice(0, 4), navItems[5]]}</nav>
         <div className="header-actions">
+          {location.pathname !== '/' && <button className="icon-button quick-visit" aria-label="Registrar visita" title="Registrar visita" onClick={() => requireMember(() => setVisit(true))}><Plus size={18} /></button>}
           <button className="icon-button" title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'} aria-label={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}</button>
           <button className="account" onClick={() => member ? navigate('/ajustes') : setLoginOpen(true)}>
             {member ? <span className={'avatar ' + member.name.toLowerCase()}>{member.name[0]}</span> : <LockKeyhole size={14} />}
             <span>{member?.name ?? (loading ? 'Cargando…' : 'Entrar')}</span>{member && <ChevronsUpDown size={13} />}
           </button>
-          <button className="button primary top-add" onClick={() => requireMember(() => setVisit(true))}><Plus size={17} /> <span>Registrar visita</span></button>
-          <button className="icon-button mobile-menu" aria-label={menu ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menu} onClick={() => setMenu(!menu)}>{menu ? <X size={22} /> : <Menu size={22} />}</button>
+          <button className="icon-button menu-toggle" aria-label={menu ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={menu} aria-controls={menu ? 'tour-menu' : undefined} onClick={() => setMenu(!menu)}>{menu ? <X size={22} /> : <Menu size={22} />}</button>
         </div>
       </header>
-      {menu && <nav className="menu-sheet" aria-label="Más secciones">{navItems}<Link to="/wrapped"><Compass size={18} />Resumen anual</Link></nav>}
+      {menu && <nav id="tour-menu" className="menu-sheet" aria-label="Más secciones" onKeyDown={event => {
+        if (event.key === 'Escape') { setMenu(false); document.querySelector<HTMLButtonElement>('.menu-toggle')?.focus() }
+      }}>{navItems}<Link to="/wrapped" onClick={() => setMenu(false)}><Compass size={18} />Resumen anual</Link></nav>}
       <main id="main-content" tabIndex={-1} className="content">
         {issue && <p className="notice" role="alert">{issue}</p>}
         <AnimatePresence mode="wait" initial={false}>
