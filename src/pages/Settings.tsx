@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Download, LogOut, LockKeyhole, RefreshCw } from 'lucide-react'
-import { downloadFile, getTour, makeBackup, saveSettings, supabase } from '../backend'
+import { downloadFile, getTour, makeBackup, saveSettings, signOut } from '../backend'
 import { Empty } from '../components/ui'
 import { today } from '../domain'
 import { useTour } from '../tour-context'
@@ -34,7 +34,7 @@ export function SettingsPage() {
       <>
         <section className="setting-row"><div><h2>Tu cuenta</h2><p>Cada persona califica desde su propio perfil.</p></div><div className="panel settings-panel"><strong>{member.name}</strong>
           <div className="action-group"><button className="button" disabled={!!busy} onClick={() => run('sync', refresh)}><RefreshCw size={16} />{busy === 'sync' ? 'Sincronizando…' : 'Sincronizar ahora'}</button>
-            <button className="button" disabled={!!busy} onClick={() => run('signout', async () => { const result = await supabase!.auth.signOut(); if (result.error) throw result.error })}><LogOut size={16} /> Cerrar sesión</button></div>
+            <button className="button" disabled={!!busy} onClick={() => run('signout', signOut)}><LogOut size={16} /> Cerrar sesión</button></div>
         </div></section>
         <section className="setting-row"><div><h2>El reto de ambos</h2><p>Los cambios de esta sección se comparten entre los dos.</p></div><form className="panel form settings-panel" onSubmit={update} key={String(tour.settings.start_date) + tour.settings.blind_reviews}>
           <label>Inicio del reto<input name="date" type="date" min="2000-01-01" max={today()} defaultValue={tour.settings.start_date ?? ''} /></label>

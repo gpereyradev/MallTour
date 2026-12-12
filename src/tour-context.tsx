@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { cleanupArchived, getTour, supabase } from './backend'
+import { backendConfigured, cleanupArchived, getTour, observeSession } from './backend'
 import { emptyTour } from './domain'
 import type { Member, Tour } from './domain'
 
@@ -14,7 +14,7 @@ const Context = createContext<TourContext | null>(null)
 export function TourProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState('')
   const [tour, setTour] = useState(emptyTour)
-  const [loading, setLoading] = useState(Boolean(supabase))
+  const [loading, setLoading] = useState(backendConfigured)
   const [issue, setIssue] = useState('')
   const [loginOpen, setLoginOpen] = useState(false)
   const [toast, notify] = useState('')
@@ -22,21 +22,16 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const activeUser = useRef('')
   const request = useRef(0)
 
-  useEffect(() => {
-    if (!supabase) return
-    const { data } = supabase.auth.onAuthStateChange((_, session) => {
-      const id = session?.user.id ?? ''
-      if (id !== activeUser.current) {
-        activeUser.current = id
-        request.current++
-        setTour(emptyTour)
-        setIssue('')
-        setLoading(Boolean(id))
-        setUser(id)
-      } else if (!id) setLoading(false)
-    })
-    return () => data.subscription.unsubscribe()
-  }, [])
+  useEffect(() => observeSession(id => {
+    if (id !== activeUser.current) {
+      activeUser.current = id
+      request.current++
+      setTour(emptyTour)
+      setIssue('')
+      setLoading(Boolean(id))
+      setUser(id)
+    } else if (!id) setLoading(false)
+  }), [])
 
   const refresh = useCallback(async () => {
     const id = activeUser.current
@@ -83,7 +78,7 @@ export function TourProvider({ children }: { children: ReactNode }) {
   }, [toast])
 
   return <Context.Provider value={{
-    tour, member, configured: Boolean(supabase), loading, issue, loginOpen, setLoginOpen, refresh, toast, notify,
+    tour, member, configured: backendConfigured, loading, issue, loginOpen, setLoginOpen, refresh, toast, notify,
     requireMember: action => member ? action() : setLoginOpen(true),
   }}>{children}</Context.Provider>
 }

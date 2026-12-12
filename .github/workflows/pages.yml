@@ -18,6 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
+      VITE_MALL_TOUR_API_URL: ${{ vars.VITE_MALL_TOUR_API_URL }}
       VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
       VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
     steps:
@@ -29,6 +30,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run test:db
+      - run: npm run test:neon
       - run: npm run build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

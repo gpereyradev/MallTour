@@ -10,7 +10,9 @@ import { Passport, Ranking, Stats, Wrapped } from './pages/Insights'
 import { SettingsPage } from './pages/Settings'
 import { Dialog, Empty } from './components/ui'
 import { VisitForm } from './components/VisitForm'
-import { supabase } from './backend'
+import { neonEnabled, signIn } from './backend'
+import { people } from './domain'
+import type { Person } from './domain'
 import { useTour } from './tour-context'
 
 const MapPage = lazy(() => import('./pages/MapPage'))
@@ -26,25 +28,32 @@ function Login() {
   const { configured, issue, loading, setLoginOpen } = useTour()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [activating, setActivating] = useState(false)
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!supabase) return
     const form = new FormData(event.currentTarget)
     setBusy(true)
     setMessage('')
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: String(form.get('email')).trim(), password: String(form.get('password')) })
-      if (error) setMessage('Revisa el correo y la contraseña e inténtalo de nuevo.')
-    } catch { setMessage('No pudimos conectar. Revisa tu conexión.') }
+      await signIn({
+        email: String(form.get('email') ?? '').trim(),
+        profile: form.get('profile') as Person,
+        password: String(form.get('password')),
+        code: activating ? String(form.get('code')).trim() : undefined,
+      })
+    } catch (error) { setMessage(error instanceof Error ? error.message : 'No pudimos iniciar sesión. Inténtalo otra vez.') }
     finally { setBusy(false) }
   }
-  return <Dialog title="Entrar al pasaporte" onClose={() => setLoginOpen(false)}>
-    <p className="muted">{configured ? 'Usa la cuenta de Guille o de Lu para registrar sus salidas.' : 'El catálogo y el mapa ya se pueden explorar. El álbum privado y las visitas se habilitan al conectar Supabase.'}</p>
+  return <Dialog title={activating ? 'Activa tu perfil' : 'Entrar al pasaporte'} onClose={() => setLoginOpen(false)}>
+    <p className="muted">{configured ? (activating ? 'Usa tu código de un solo uso y crea tu propia contraseña.' : 'Entra con tu perfil para registrar sus salidas.') : 'El catálogo y el mapa ya se pueden explorar. Las visitas requieren el espacio privado.'}</p>
     {configured && <form onSubmit={submit} className="form">
-      <label>Correo<input name="email" type="email" required autoComplete="username" /></label>
-      <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>
+      {neonEnabled ? <label>Perfil<select name="profile" autoComplete="username">{people.map(name => <option key={name}>{name}</option>)}</select></label>
+        : <label>Correo<input name="email" type="email" required autoComplete="username" /></label>}
+      {activating && <label>Código de activación<input name="code" required maxLength={30} autoComplete="one-time-code" autoCapitalize="none" spellCheck={false} /></label>}
+      <label>{activating ? 'Crea una contraseña de al menos 12 caracteres' : 'Contraseña'}<input key={String(activating)} name="password" type="password" required minLength={activating ? 12 : undefined} autoComplete={activating ? 'new-password' : 'current-password'} /></label>
       {(message || issue) && <p className="error" role="alert">{message || issue}</p>}
-      <button className="button primary" disabled={busy || loading}><LockKeyhole size={15} />{busy || loading ? 'Entrando…' : 'Entrar'}</button>
+      <button className="button primary" disabled={busy || loading}><LockKeyhole size={15} />{busy || loading ? 'Entrando…' : activating ? 'Activar perfil' : 'Entrar'}</button>
+      {neonEnabled && <button className="button" type="button" disabled={busy} onClick={() => { setActivating(!activating); setMessage('') }}>{activating ? 'Ya tengo contraseña' : 'Activar mi cuenta'}</button>}
     </form>}
     {!configured && <button className="button primary" onClick={() => setLoginOpen(false)}>Seguir explorando</button>}
   </Dialog>

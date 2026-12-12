@@ -1,6 +1,6 @@
 # Mall Tour · Guille & Lu
 
-Un pasaporte digital para visitar, calificar y recordar los malls de Lima y Callao. El catálogo, las fichas y el mapa se pueden consultar sin cuenta. Las visitas, reseñas, fotos, destinos y preferencias compartidas viven en Supabase.
+Un pasaporte digital para visitar, calificar y recordar los malls de Lima y Callao. El catálogo, las fichas y el mapa se pueden consultar sin cuenta. Las visitas, reseñas, fotos, destinos y preferencias compartidas se sincronizan mediante una API privada desplegada en Neon.
 
 ## Arrancar en local
 
@@ -11,9 +11,21 @@ npm ci
 npm run dev
 ```
 
-La ruleta permite explorar destinos pendientes sin sesión. Para guardar un destino o registrar salidas, configura el espacio privado.
+La ruleta permite explorar destinos pendientes sin sesión. Para probar la escritura en local, usa una API de prueba con `VITE_MALL_TOUR_API_URL` y el origen local en `MALL_TOUR_ORIGIN`.
 
-## Configurar Supabase
+## Entrar al espacio privado
+
+En [Mall Tour](https://gpereyradev.github.io/MallTour/), abre **Entrar → Activar mi cuenta**, elige tu perfil, usa su código de un solo uso y crea una contraseña de al menos 12 caracteres. Para ingresar desde otro dispositivo, usa tu perfil y esa contraseña. Las cuentas comparten visitas, fotos, progreso y destinos, con reseñas y favoritos propios. Los cambios se cargan al guardar, volver a la pestaña o cada 12 segundos con la página visible.
+
+## Desplegar el backend de Neon
+
+1. Crea un proyecto Neon con Postgres y Functions. Ejecuta [el esquema](server/schema.sql) una vez en la base de datos del proyecto.
+2. Despliega `server/function.mjs` como una [Neon Function Node.js 24](https://neon.com/docs/compute/functions/deploy). La función recibe `DATABASE_URL` de Neon. Para usar otro origen web, configura `MALL_TOUR_ORIGIN` con el origen exacto. Para publicar el frontend con otra API, configura `VITE_MALL_TOUR_API_URL` con la URL de invocación.
+3. Inicializa un código distinto por perfil. Genera cada código con `randomBytes(18).toString('base64url')` en Node.js y calcula su SHA-256 en hexadecimal. En `mall_tour.members`, guarda solo el hash en `activation_hash` y pon `activation_expires_at` a la fecha de vencimiento. Entrega cada código en privado.
+
+El esquema `mall_tour` es privado y la API recibe sesiones opacas por HTTPS. Guarda hashes de sesiones, códigos de activación y contraseñas con scrypt. Cada persona puede editar sus reseñas y las fotos que subió. Ambos pueden editar visitas compartidas y eliminarlas con sus fotos. Las reseñas se administran por separado. Las fotos se guardan como JPEG en la base privada, con un máximo de 3 MiB por foto.
+
+## Supabase opcional
 
 1. Crea un proyecto Supabase. En **SQL Editor**, aplica [la migración](supabase/migrations/202612110001_mall_tour.sql) una vez sobre un proyecto nuevo.
 2. En **Authentication → Users**, crea dos cuentas con correo y contraseña. Confirma ambos correos al crearlas o completa la confirmación por correo. En la configuración de autenticación, deshabilita los registros públicos.
@@ -28,20 +40,19 @@ La migración crea un bucket privado, habilita RLS y restringe las visitas, perf
 ### GitHub Pages
 
 1. En **Settings → Pages → Build and deployment**, elige **GitHub Actions**.
-2. En **Settings → Secrets and variables → Actions → Variables**, agrega `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY`.
-3. Ejecuta **Publicar Mall Tour en GitHub Pages** desde **Actions**. El flujo también corre en cada push a `main`. GitHub Pages mostrará la URL al terminar.
-4. Usa la URL publicada en **Supabase → Authentication → URL Configuration → Site URL**. El acceso actual usa correo y contraseña. Las rutas usan hash para poder abrir una ficha desde un enlace de Pages.
+2. Ejecuta **Publicar Mall Tour en GitHub Pages** desde **Actions**. El flujo también corre en cada push a `main`. Las rutas usan hash para poder abrir una ficha desde un enlace de Pages.
+3. Para un despliegue nuevo, define la URL pública de la API en `VITE_MALL_TOUR_API_URL` en **Settings → Secrets and variables → Actions → Variables**. Configura el origen de GitHub Pages en `MALL_TOUR_ORIGIN` del backend. El repositorio ya incluye la URL de producción de Mall Tour.
 
 ### Vercel
 
-Importa el repositorio como proyecto Vite, utiliza `npm run build` y directorio de salida `dist`. Agrega las mismas dos variables de entorno, despliega y registra la URL pública como **Site URL** en Supabase.
+Importa el repositorio como proyecto Vite, usa `npm run build` y `dist`, agrega `VITE_MALL_TOUR_API_URL` y configura el origen público de Vercel en el backend. Si eliges Supabase, agrega sus dos variables en lugar de `VITE_MALL_TOUR_API_URL` y registra la URL pública como **Site URL** en Supabase.
 
 ## Usar y respaldar los datos
 
 - Registra una salida desde la ficha de un mall o desde el botón **Registrar visita**. El progreso cuenta malls distintos, mientras que el álbum y las estadísticas cuentan todas las salidas.
 - En la ficha de un mall visitado, cada cuenta puede guardar una nota propia sobre 100. El ranking de la pareja y los premios por categoría se calculan cuando hay dos notas visibles. En el ranking de calidad-precio se promedian en la misma escala la nota de precios y la nota general. El ranking de sobrevaloración usa una pregunta independiente.
 - El inicio del reto se puede fijar en **Ajustes**. Si está vacío, se toma la fecha de la primera visita. Las fechas se muestran en hora de Lima.
-- **Ajustes → Respaldo** descarga un JSON versionado con los datos activos, las reseñas visibles y, si se elige, los JPEG en Base64. Si hay reseñas a ciegas pendientes, cada integrante descarga también su propio respaldo. El respaldo se puede leer sin la aplicación. Para reconstruir un proyecto con el respaldo se requieren los IDs de las cuentas nuevas y la carga de las fotos al bucket privado. El JSON se guarda de forma privada porque contiene recuerdos y fotos de ambos.
+- **Ajustes → Respaldo** descarga un JSON versionado con los datos activos, las reseñas visibles y, si se elige, los JPEG en Base64. Si hay reseñas a ciegas pendientes, cada integrante descarga también su propio respaldo. El respaldo se puede leer sin la aplicación. Para reconstruir un proyecto con el respaldo se requieren los IDs de las cuentas nuevas y la carga de las fotos al almacenamiento privado. El JSON se guarda de forma privada porque contiene recuerdos y fotos de ambos.
 - Las fotos personales se convierten a JPEG con un máximo de 1800 píxeles por lado. La conversión descarta metadatos del archivo original. Los enlaces públicos a las fichas solo contienen información del mall.
 
 ## Catálogo, zonas y fotos
@@ -62,9 +73,10 @@ Los créditos y enlaces de [fotografías](src/catalog-photos.ts) también aparec
 ```bash
 npm test
 npm run test:db
+npm run test:neon
 npm run build
 npx playwright install chromium
 npm run test:e2e
 ```
 
-Las pruebas de base de datos ejecutan la migración en PostgreSQL embebido, con los roles equivalentes a Auth y Storage y dos cuentas de prueba. Playwright simula las respuestas HTTP de un proyecto Supabase y abre dos sesiones independientes. Los datos de fixture solo existen en las pruebas. Para verificar la integración de producción, usen las dos cuentas de Supabase para guardar una ficha, calificar y abrir una foto desde ambos dispositivos.
+Las pruebas de base de datos ejecutan la migración en PostgreSQL embebido, con los roles equivalentes a Auth y Storage y dos cuentas de prueba. Playwright simula las respuestas HTTP de un proyecto Supabase y abre dos sesiones independientes. Los datos de fixture solo existen en las pruebas. La prueba de la API de Neon usa PostgreSQL local para verificar activación, inicio y cierre de sesión, privacidad, reseñas a ciegas, edición y sincronización de visitas y fotos.
