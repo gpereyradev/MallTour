@@ -1,4 +1,3 @@
-import type { Person } from './domain'
 import { deployedApiUrl } from './deployment'
 
 const sessionKey = 'mall-tour.neon-session.v1'
@@ -38,8 +37,8 @@ function json(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
 }
 
-export async function neonSignIn(profile: Person, password: string, code?: string) {
-  const response = await request(code !== undefined ? '/auth/activate' : '/auth/sign-in', json('POST', { profile, password, code }), false)
+export async function neonSignIn(credentials: { email: string; password: string }) {
+  const response = await request('/auth/sign-in', json('POST', credentials), false)
   const session = await response.json() as { user: string; token: string }
   setSession(session.user, session.token)
 }

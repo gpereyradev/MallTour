@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { Member, Person, Photo, Review, ReviewInput, Settings, Tour, Visit, VisitInput } from './domain'
+import type { Member, Photo, Review, ReviewInput, Settings, Tour, Visit, VisitInput } from './domain'
 import { api, apiUrl, downloadNeonPhoto, neonSignIn, neonSignOut, observeNeonSession, uploadNeonPhoto } from './neon-backend'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -26,9 +26,9 @@ export function observeSession(listener: (user: string) => void) {
   return () => data.subscription.unsubscribe()
 }
 
-export async function signIn(credentials: { email: string; profile: Person; password: string; code?: string }) {
-  if (neonEnabled) return neonSignIn(credentials.profile, credentials.password, credentials.code)
-  const { error } = await client().auth.signInWithPassword({ email: credentials.email, password: credentials.password })
+export async function signIn(credentials: { email: string; password: string }) {
+  if (neonEnabled) return neonSignIn(credentials)
+  const { error } = await client().auth.signInWithPassword(credentials)
   if (error) throw new Error('Revisa el correo y la contraseña e inténtalo de nuevo.')
 }
 

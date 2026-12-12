@@ -59,6 +59,11 @@ async function passwordDigest(password, salt) {
   return result.toString('hex')
 }
 
+export async function hashPassword(password) {
+  const salt = randomBytes(16).toString('hex')
+  return salt + ':' + await passwordDigest(password, salt)
+}
+
 function visitFields(value) {
   validate(typeof value.visited_on === 'string' && date.test(value.visited_on))
   for (const field of ['food', 'activities', 'highlight', 'anecdote']) {
@@ -78,8 +83,11 @@ export function createHandler(query, allowedOrigin) {
   }
 
   async function login(request, activating) {
-    const { profile, password, code } = await readJson(request)
-    validate(['Guille', 'Lu'].includes(profile) && typeof password === 'string' && Buffer.byteLength(password) <= 256)
+    const { profile, email, password, code } = await readJson(request)
+    const address = typeof email === 'string' ? email.trim().toLowerCase() : ''
+    const useEmail = !activating && email !== undefined
+    validate(useEmail ? address.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) : ['Guille', 'Lu'].includes(profile))
+    validate(typeof password === 'string' && Buffer.byteLength(password) <= 256)
     if (activating) {
       validate(password.length >= 12 && typeof code === 'string' && activationPattern.test(code),
         'Usa tu código de activación y una contraseña de al menos 12 caracteres.')
@@ -88,23 +96,22 @@ export function createHandler(query, allowedOrigin) {
       `update mall_tour.members
        set failures = case when failures_window < now() - interval '10 minutes' then 1 else failures + 1 end,
            failures_window = case when failures_window < now() - interval '10 minutes' then now() else failures_window end
-       where name = $1 and (failures < 12 or failures_window < now() - interval '10 minutes')
-       returning user_id, password_hash, activation_hash, activation_expires_at > now() as activation_valid`, [profile],
+       where (($2 and email = $1) or (not $2 and email is null and name = $1))
+         and (failures < 12 or failures_window < now() - interval '10 minutes')
+       returning user_id, password_hash, activation_hash, activation_expires_at > now() as activation_valid`, [useEmail ? address : profile, useEmail],
     )
-    if (!member) throw new RequestError(429, 'Demasiados intentos. Prueba de nuevo en unos minutos.')
-
-    const invalid = new RequestError(401, activating ? 'El código de activación es inválido, venció o ya se usó.' : 'Revisa tu perfil y contraseña.')
+    const invalid = new RequestError(401, activating ? 'El código de activación es inválido, venció o ya se usó.' : 'Revisa tu correo y contraseña. Si hiciste varios intentos, vuelve a probar en unos minutos.')
+    if (!member) throw invalid
     const token = randomBytes(32).toString('base64url')
     if (activating) {
       const digest = hash(code)
       if (member.password_hash || !member.activation_valid || !equalDigest(digest, member.activation_hash)) throw invalid
-      const salt = randomBytes(16).toString('hex')
-      const passwordHash = salt + ':' + await passwordDigest(password, salt)
+      const passwordHash = await hashPassword(password)
       const [created] = await query(
         `with activated as (
            update mall_tour.members
            set password_hash = $2, activation_hash = null, activation_expires_at = null, failures = 0
-           where user_id = $1 and password_hash is null and activation_hash = $3 and activation_expires_at > now()
+           where user_id = $1 and password_hash is null and email is null and activation_hash = $3 and activation_expires_at > now()
            returning user_id
          )
          insert into mall_tour.sessions (member_id, token_hash)

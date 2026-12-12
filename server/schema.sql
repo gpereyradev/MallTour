@@ -4,6 +4,7 @@ revoke all on schema mall_tour from public;
 create table mall_tour.members (
   user_id uuid primary key default gen_random_uuid(),
   name text not null unique check (name in ('Guille', 'Lu')),
+  email text unique check (email = lower(btrim(email)) and length(email) between 3 and 254),
   favorite_mall text check (favorite_mall ~ '^[a-z0-9-]{1,70}$'),
   activation_hash text,
   activation_expires_at timestamptz,

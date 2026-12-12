@@ -15,13 +15,13 @@ La ruleta permite explorar destinos pendientes sin sesión. Para probar la escri
 
 ## Entrar al espacio privado
 
-En [Mall Tour](https://gpereyradev.github.io/MallTour/), abre **Entrar → Activar mi cuenta**, elige tu perfil, usa su código de un solo uso y crea una contraseña de al menos 12 caracteres. Para ingresar desde otro dispositivo, usa tu perfil y esa contraseña. Las cuentas comparten visitas, fotos, progreso y destinos, con reseñas y favoritos propios. Los cambios se cargan al guardar, volver a la pestaña o cada 12 segundos con la página visible.
+En [Mall Tour](https://gpereyradev.github.io/MallTour/), abre **Entrar** y usa el correo y la contraseña asignados a tu perfil. Las cuentas comparten visitas, fotos, progreso y destinos, con reseñas y favoritos propios. Los cambios se cargan al guardar, volver a la pestaña o cada 12 segundos con la página visible.
 
 ## Desplegar el backend de Neon
 
-1. Crea un proyecto Neon con Postgres y Functions. Ejecuta [el esquema](server/schema.sql) una vez en la base de datos del proyecto.
+1. Crea un proyecto Neon con Postgres y Functions. Ejecuta [el esquema](server/schema.sql) una vez en la base de datos del proyecto. Para actualizar una instalación anterior, aplica [la migración de correos](server/migrations/001-member-email.sql).
 2. Despliega `server/function.mjs` como una [Neon Function Node.js 24](https://neon.com/docs/compute/functions/deploy). La función recibe `DATABASE_URL` de Neon. Para usar otro origen web, configura `MALL_TOUR_ORIGIN` con el origen exacto. Para publicar el frontend con otra API, configura `VITE_MALL_TOUR_API_URL` con la URL de invocación.
-3. Inicializa un código distinto por perfil. Genera cada código con `randomBytes(18).toString('base64url')` en Node.js y calcula su SHA-256 en hexadecimal. En `mall_tour.members`, guarda solo el hash en `activation_hash` y pon `activation_expires_at` a la fecha de vencimiento. Entrega cada código en privado.
+3. Asigna a cada perfil un correo en minúsculas y un hash de contraseña en `email` y `password_hash` de `mall_tour.members`. Genera cada hash con `hashPassword` de `server/handler.mjs` en Node.js. Borra los valores de `activation_hash` y `activation_expires_at` al asignar la contraseña. Entrega las credenciales en privado.
 
 El esquema `mall_tour` es privado y la API recibe sesiones opacas por HTTPS. Guarda hashes de sesiones, códigos de activación y contraseñas con scrypt. Cada persona puede editar sus reseñas y las fotos que subió. Ambos pueden editar visitas compartidas y eliminarlas con sus fotos. Las reseñas se administran por separado. Las fotos se guardan como JPEG en la base privada, con un máximo de 3 MiB por foto.
 

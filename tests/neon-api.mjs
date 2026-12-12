@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { PGlite } from '@electric-sql/pglite'
-import { createHandler } from '../server/handler.mjs'
+import { createHandler, hashPassword } from '../server/handler.mjs'
 
 const origin = 'https://gpereyradev.github.io'
 const jpg = new Uint8Array([255, 216, 255, 217])
@@ -86,5 +86,19 @@ test('private tour API supports two independent accounts and a shared album', as
     const newToken = (await signedIn.json()).token
     assert.notEqual(newToken, guille)
     assert.equal((await call('/auth/session', 'GET', undefined, newToken)).status, 200)
+
+    const email = 'guille@example.test'
+    const password = '654321'
+    const passwordHash = await hashPassword(password)
+    await query("update mall_tour.members set email = $1, password_hash = $2 where name = 'Guille'", [email, passwordHash])
+    const byEmail = await call('/auth/sign-in', 'POST', { email: ' GUILLE@EXAMPLE.TEST ', password })
+    assert.equal(byEmail.status, 200)
+    const emailSession = await byEmail.json()
+    const emailTour = await readTour(emailSession.token)
+    assert.equal(emailTour.members.find(member => member.user_id === emailSession.user).name, 'Guille')
+    assert.equal(emailTour.members.some(member => 'email' in member || 'password_hash' in member), false)
+    assert.equal((await call('/auth/sign-in', 'POST', { email, password: 'wrong' })).status, 401)
+    assert.equal((await call('/auth/sign-in', 'POST', { email: 'outside@example.test', password })).status, 401)
+    assert.equal((await call('/auth/sign-in', 'POST', { profile: 'Guille', password })).status, 401)
   } finally { await db.close() }
 })
